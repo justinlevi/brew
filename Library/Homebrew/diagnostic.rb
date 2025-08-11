@@ -1082,8 +1082,10 @@ module Homebrew
               #{Formatter.url("https://developer.apple.com/download/all/")}
           EOS
         when :swift_unexpected_error
+          swift_error = Cask::Quarantine.last_swift_error
+          error_details = swift_error&.empty? ? "" : "\nSwift error: #{swift_error}"
           <<~EOS
-            No Cask quarantine support available: Swift returned an unexpected error.
+            No Cask quarantine support available: Swift returned an unexpected error.#{error_details}
             Your Command Line Tools installation may have issues.
             Try reinstalling Command Line Tools from:
               #{Formatter.url("https://developer.apple.com/download/all/")}

@@ -1,3 +1,4 @@
+# typed: strict
 # frozen_string_literal: true
 
 require "diagnostic"
@@ -167,8 +168,10 @@ RSpec.describe Homebrew::Diagnostic::Checks do
     expect(result).to match("sudo xcode-select --install")
 
     allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:swift_unexpected_error)
+    allow(Cask::Quarantine).to receive(:last_swift_error).and_return("dyld: Symbol not found: _$s10Foundation3URLV")
     result = checks.check_cask_quarantine_support
     expect(result).to match("Swift returned an unexpected error")
     expect(result).to match("Command Line Tools")
+    expect(result).to match("Swift error: dyld: Symbol not found")
   end
 end

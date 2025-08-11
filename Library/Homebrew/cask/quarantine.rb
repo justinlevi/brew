@@ -75,7 +75,9 @@ module Cask
           odebug "Swift execution failed with exit status 127"
           :swift_not_executable
         else
-          odebug "Swift returned unexpected exit status: #{api_check.exit_status}"
+          error_output = api_check.stderr.to_s.strip
+          odebug "Swift returned unexpected exit status: #{api_check.exit_status}, stderr: #{error_output}"
+          @last_swift_error = error_output
           :swift_unexpected_error
         end
       end
@@ -85,6 +87,10 @@ module Cask
       @status ||= check_quarantine_support
 
       @status == :quarantine_available
+    end
+
+    def self.last_swift_error
+      @last_swift_error
     end
 
     def self.detect(file)
