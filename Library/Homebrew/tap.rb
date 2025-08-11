@@ -1373,7 +1373,7 @@ class CoreTap < AbstractCoreTap
         ensure_installed!
         super
       else
-        Homebrew::API::Formula.all_renames
+        Homebrew::API.formula_renames
       end,
       T.nilable(T::Hash[String, String]),
     )
@@ -1386,7 +1386,7 @@ class CoreTap < AbstractCoreTap
         ensure_installed!
         super
       else
-        Homebrew::API::Formula.tap_migrations
+        Homebrew::API.formula_tap_migrations
       end,
       T.nilable(T::Hash[String, T.untyped]),
     )
@@ -1443,7 +1443,7 @@ class CoreTap < AbstractCoreTap
       if Homebrew::EnvConfig.no_install_from_api?
         super
       else
-        Homebrew::API::Formula.all_aliases
+        Homebrew::API.formula_aliases
       end,
       T.nilable(T::Hash[String, String]),
     )
@@ -1460,7 +1460,7 @@ class CoreTap < AbstractCoreTap
   def formula_names
     return super if Homebrew::EnvConfig.no_install_from_api?
 
-    Homebrew::API::Formula.all_formulae.keys
+    Homebrew::API.formula_names
   end
 
   sig { override.returns(T::Hash[String, Pathname]) }
@@ -1521,7 +1521,7 @@ class CoreCaskTap < AbstractCoreTap
   def cask_tokens
     return super if Homebrew::EnvConfig.no_install_from_api?
 
-    Homebrew::API::Cask.all_casks.keys
+    Homebrew::API.cask_tokens
   end
 
   sig { override.returns(T::Hash[String, Pathname]) }
@@ -1550,7 +1550,7 @@ class CoreCaskTap < AbstractCoreTap
       if Homebrew::EnvConfig.no_install_from_api?
         super
       else
-        Homebrew::API::Cask.all_renames
+        Homebrew::API.cask_renames
       end,
       T.nilable(T::Hash[String, String]),
     )
@@ -1562,7 +1562,7 @@ class CoreCaskTap < AbstractCoreTap
       if Homebrew::EnvConfig.no_install_from_api?
         super
       else
-        Homebrew::API::Cask.tap_migrations
+        Homebrew::API.cask_tap_migrations
       end,
       T.nilable(T::Hash[String, T.untyped]),
     )
