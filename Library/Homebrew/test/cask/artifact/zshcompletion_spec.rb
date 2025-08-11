@@ -1,4 +1,3 @@
-# typed: strict
 # frozen_string_literal: true
 
 RSpec.describe Cask::Artifact::ZshCompletion, :cask do
