@@ -163,11 +163,13 @@ module OS
             This is known to cause issues with formula linking, particularly when installing
             multiple formulae that create symlinks in shared directories.
 
-            We recommend using systems with standard directory structures.
-            If you encounter linking issues, you may need to manually create conflicting
-            directories or use `brew link --overwrite` as a workaround.
+            While this may be a standard directory structure in some distributions
+            (e.g. Fedora Silverblue), we'd welcome a PR to fix this functionality.
+            As-is, there are known issues. If you encounter linking issues, you may
+            need to manually create conflicting directories or use `brew link --overwrite`
+            as a workaround.
 
-            #{support_tier_message(tier: :unsupported)}
+            #{support_tier_message(tier: 2)}
           EOS
         end
 
