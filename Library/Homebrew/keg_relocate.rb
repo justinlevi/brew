@@ -80,7 +80,7 @@ class Keg
       return text.gsub!(pattern, replacement) unless pattern.is_a?(Regexp)
 
       # For /usr/local smart replacement, we need to examine each match
-      # and decide whether to replace it based on whether the file exists in the keg
+      # and decide whether to replace it based on the context and file existence
       any_changed = nil
       
       # Process the text in reverse order to maintain string positions
@@ -89,34 +89,51 @@ class Keg
         match_start = Regexp.last_match.begin(0)
         match_end = Regexp.last_match.end(0)
         matched_text = text[match_start...match_end]
-        matches << { start: match_start, end: match_end, text: matched_text }
+        
+        # Look at the context before and after the match
+        before_text = text[0...match_start] || ""
+        remaining_text = text[match_end..-1] || ""
+        
+        # Look at the last few characters before the match
+        before_chars = before_text[-10..-1] || ""
+        next_chars = remaining_text[0, 50] # Look ahead up to 50 chars
+        
+        matches << { 
+          start: match_start, 
+          end: match_end, 
+          text: matched_text,
+          before: before_chars,
+          context: next_chars
+        }
       end
       
       matches.reverse.each do |match_info|
-        # Extract the /usr/local path from the matched text
-        if match_info[:text] =~ %r{/usr/local(/.+)?$}
-          matched_path = "/usr/local#{$1}"
-          
-          # Check if this path should be replaced
-          if should_replace_usr_local_path?(matched_path)
-            replacement_text = match_info[:text].gsub("/usr/local", replacement)
-            text[match_info[:start]...match_info[:end]] = replacement_text
-            any_changed = replacement_text
-          end
+        # Check if this is in a compiler flag context
+        is_compiler_flag = match_info[:before] =~ /-[FIL]$/
+        
+        # Determine the full path from the context
+        full_path = match_info[:text] + match_info[:context].split(/[\s"'\]]+/).first.to_s
+        full_path = full_path.split(/[^\/\w\-\.]/).first  # Stop at non-path characters
+        
+        # Check if this path should be replaced
+        if should_replace_usr_local_path?(full_path, is_compiler_flag)
+          replacement_text = match_info[:text].gsub("/usr/local", replacement)
+          text[match_info[:start]...match_info[:end]] = replacement_text
+          any_changed = replacement_text
         end
       end
       
       any_changed
     end
 
-    sig { params(path: String).returns(T::Boolean) }
-    def should_replace_usr_local_path?(path)
+    sig { params(path: String, is_compiler_flag: T::Boolean).returns(T::Boolean) }
+    def should_replace_usr_local_path?(path, is_compiler_flag = false)
       return true unless @keg_path
       
       # Always replace bare /usr/local (for assignments like prefix=/usr/local)
       return true if path == "/usr/local"
       
-      # For specific files/directories, check if they exist in the keg
+      # For paths with trailing content, check if they exist in the keg
       relative_path = path.delete_prefix("/usr/local")
       return true if relative_path.empty?
       
@@ -124,7 +141,13 @@ class Keg
       relative_path = relative_path.delete_prefix("/")
       keg_file_path = @keg_path / relative_path
       
-      # Replace if the file/directory exists in the keg
+      # Special case: if the path ends in a common directory name like bin, lib, include
+      # BUT we're in a compiler flag context, then allow replacement if directory exists
+      if relative_path.match?(/^(bin|lib|include|share)$/)
+        return is_compiler_flag && keg_file_path.exist?
+      end
+      
+      # Replace if the specific file/directory exists in the keg
       keg_file_path.exist?
     end
 

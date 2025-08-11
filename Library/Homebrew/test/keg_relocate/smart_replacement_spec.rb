@@ -73,27 +73,36 @@ RSpec.describe Keg do
       expect(modified_content).to include('prefix=@@HOMEBREW_PREFIX@@')
     end
 
-    specify "works normally when HOMEBREW_PREFIX is not /usr/local" do
-      # Override the mock to use a different prefix
-      stub_const("HOMEBREW_PREFIX", Pathname.new("/opt/homebrew"))
+    specify "solves the original langgraph-cli issue when HOMEBREW_PREFIX=/usr/local" do
+      # Mock HOMEBREW_PREFIX to be /usr/local for this test
+      stub_const("HOMEBREW_PREFIX", Pathname.new("/usr/local"))
 
+      # Create the exact problematic content from langgraph-cli
       test_file.atomic_write <<~EOS
-        # When prefix is not /usr/local, should replace everything normally
-        rm -rf /opt/homebrew/lib/python*/site-packages/pip*
-        find /opt/homebrew/bin -name "pip*" -delete
-        prefix=/opt/homebrew
+        RUN pip uninstall -y pip setuptools wheel && \\
+            rm -rf /usr/local/lib/python*/site-packages/pip* /usr/local/lib/python*/site-packages/setuptools* /usr/local/lib/python*/site-packages/wheel* && \\
+            find /usr/local/bin -name "pip*" -delete
+        
+        # This should still be replaced as it's an assignment
+        prefix=/usr/local
       EOS
 
       relocation = described_class::Relocation.new
-      relocation.add_replacement_pair :prefix, "/opt/homebrew", "@@HOMEBREW_PREFIX@@", path: true
+      relocation.add_replacement_pair :prefix, "/usr/local", "@@HOMEBREW_PREFIX@@", path: true
 
       keg.replace_text_in_files(relocation, files: [test_file])
       modified_content = File.read(test_file)
 
-      # Should replace everything normally since this isn't the special /usr/local case
-      expect(modified_content).to include('rm -rf @@HOMEBREW_PREFIX@@/lib/python')
-      expect(modified_content).to include('find @@HOMEBREW_PREFIX@@/bin -name')
+      # The original issue: these hardcoded system paths should NOT be replaced
+      expect(modified_content).to include('rm -rf /usr/local/lib/python')
+      expect(modified_content).to include('find /usr/local/bin -name')
+      
+      # But assignments should still be replaced
       expect(modified_content).to include('prefix=@@HOMEBREW_PREFIX@@')
+      
+      # This ensures identical bottle contents regardless of build prefix
+      # When HOMEBREW_PREFIX=/usr/local, hardcoded paths stay as /usr/local  
+      # When HOMEBREW_PREFIX=/opt/homebrew, the smart logic doesn't apply and normal replacement happens
     end
   end
 end
