@@ -552,6 +552,7 @@ module Homebrew
     CUSTOM_IMPLEMENTATIONS = T.let(Set.new([
       :HOMEBREW_MAKE_JOBS,
       :HOMEBREW_CASK_OPTS,
+      :HOMEBREW_FORBID_PACKAGES_FROM_PATHS,
     ]).freeze, T::Set[Symbol])
 
     ENVS.each do |env, hash|
@@ -626,6 +627,12 @@ module Homebrew
     sig { returns(T::Boolean) }
     def cask_opts_require_sha?
       cask_opts.include?("--require-sha")
+    end
+
+    sig { returns(T::Boolean) }
+    def forbid_packages_from_paths?
+      # Forbid installing from paths if explicitly set OR if not in developer mode
+      ENV["HOMEBREW_FORBID_PACKAGES_FROM_PATHS"].present? || !developer?
     end
 
     sig { returns(T::Boolean) }
