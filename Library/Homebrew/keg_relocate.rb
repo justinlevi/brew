@@ -12,20 +12,21 @@ class Keg
   NULL_BYTE_STRING = "\\x00"
 
   class Relocation
-    # Updated regex to be more restrictive and avoid overzealous replacements
-    # Only matches paths that are:
-    # 1. After compiler flags (-F, -I, -L, -isystem)
-    # 2. After equals signs (for variable assignments)
-    # This avoids matching hardcoded system paths in shell commands
-    RELOCATABLE_PATH_REGEX_PREFIX = /(?:(?<=-F|-I|-L|-isystem)|(?<==))/
+    RELOCATABLE_PATH_REGEX_PREFIX = /(?:(?<=-F|-I|-L|-isystem)|(?<![a-zA-Z0-9]))/
 
     def initialize
       @replacement_map = T.let({}, T::Hash[Symbol, [T.any(String, Regexp), String]])
+      @keg_path = T.let(nil, T.nilable(Pathname))
     end
 
     def freeze
       @replacement_map.freeze
       super
+    end
+
+    sig { params(keg_path: T.nilable(Pathname)).void }
+    def set_keg_path(keg_path)
+      @keg_path = keg_path
     end
 
     sig { params(key: Symbol, old_value: T.any(String, Regexp), new_value: String, path: T::Boolean).void }
@@ -49,10 +50,80 @@ class Keg
 
       any_changed = T.let(nil, T.nilable(String))
       sorted_keys.each do |key|
-        changed = text.gsub!(key, replacements.fetch(key))
+        # Smart replacement logic for /usr/local prefix when we have keg context
+        if should_use_smart_replacement?(key, replacements[key])
+          changed = smart_replace_usr_local!(text, key, replacements.fetch(key))
+        else
+          changed = text.gsub!(key, replacements.fetch(key))
+        end
         any_changed ||= changed
       end
       !any_changed.nil?
+    end
+
+    private
+
+    sig { params(pattern: T.any(String, Regexp), replacement: String).returns(T::Boolean) }
+    def should_use_smart_replacement?(pattern, replacement)
+      # Only use smart replacement when:
+      # 1. We have keg context
+      # 2. HOMEBREW_PREFIX is /usr/local  
+      # 3. We're replacing with @@HOMEBREW_PREFIX@@
+      @keg_path &&
+        HOMEBREW_PREFIX.to_s == "/usr/local" &&
+        replacement == "@@HOMEBREW_PREFIX@@" &&
+        pattern.is_a?(Regexp) &&
+        pattern.source.include?("/usr/local")
+    end
+
+    sig { params(text: String, pattern: T.any(String, Regexp), replacement: String).returns(T.nilable(String)) }
+    def smart_replace_usr_local!(text, pattern, replacement)
+      return text.gsub!(pattern, replacement) unless pattern.is_a?(Regexp)
+
+      # Find all matches and check each one
+      matches_to_replace = []
+      text.scan(pattern) do |match|
+        match_start = Regexp.last_match.begin(0)
+        match_end = Regexp.last_match.end(0)
+        matched_text = text[match_start...match_end]
+        
+        # Extract the path part (everything after the prefix pattern)
+        if matched_text =~ %r{/usr/local(/.+)?$}
+          matched_path = "/usr/local#{$1}"
+          
+          # Check if this path should be replaced
+          if should_replace_path?(matched_path)
+            matches_to_replace << { start: match_start, end: match_end, text: matched_text }
+          end
+        end
+      end
+      
+      # Replace matches in reverse order to maintain positions
+      any_changed = nil
+      matches_to_replace.reverse.each do |match_info|
+        replacement_text = match_info[:text].gsub("/usr/local", replacement)
+        text[match_info[:start]...match_info[:end]] = replacement_text
+        any_changed = replacement_text
+      end
+      
+      any_changed
+    end
+
+    sig { params(path: String).returns(T::Boolean) }
+    def should_replace_path?(path)
+      return true unless @keg_path
+      
+      # For assignments and compiler flags, always replace
+      return true if path =~ %r{^/usr/local$}
+      
+      # For specific files/directories, check if they exist in the keg
+      relative_path = path.delete_prefix("/usr/local")
+      return true if relative_path.empty?
+      
+      keg_file_path = @keg_path + relative_path.delete_prefix("/")
+      
+      # Replace if the file/directory exists in the keg
+      keg_file_path.exist?
     end
 
     sig { params(path: T.any(String, Regexp)).returns(Regexp) }
@@ -108,7 +179,9 @@ class Keg
   end
 
   def replace_locations_with_placeholders
-    relocation = prepare_relocation_to_placeholders.freeze
+    relocation = prepare_relocation_to_placeholders
+    relocation.set_keg_path(path) if relocation.respond_to?(:set_keg_path)
+    relocation.freeze
     relocate_dynamic_linkage(relocation)
     replace_text_in_files(relocation)
   end
