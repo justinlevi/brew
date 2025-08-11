@@ -12,10 +12,10 @@ RSpec.describe Keg do
     (HOMEBREW_CELLAR/"test_formula/1.0.0").mkpath
     
     # Set up a mock keg directory structure
-    (keg.path/"bin").mkpath
-    (keg.path/"bin"/"existing_tool").write("#!/bin/bash\necho 'tool'")
-    (keg.path/"lib").mkpath
-    (keg.path/"lib"/"libtest.so").write("binary content")
+    (keg/"bin").mkpath
+    (keg/"bin"/"existing_tool").write("#!/bin/bash\necho 'tool'")
+    (keg/"lib").mkpath
+    (keg/"lib"/"libtest.so").write("binary content")
   end
 
   describe "#replace_text_in_files with smart replacement when HOMEBREW_PREFIX=/usr/local" do
