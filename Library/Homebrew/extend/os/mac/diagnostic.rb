@@ -508,12 +508,12 @@ module OS
         end
 
         def check_pkg_config_macos_sdk_mismatch
-          pkg_config = T.let(nil, T.nilable(Formula))
-          begin
-            pkg_config = ::Formula["pkg-config"]
+          pkg_config = begin
+            Formula["pkg-config"]
           rescue FormulaUnavailableError
-            return
+            nil
           end
+          return unless pkg_config
 
           return unless pkg_config.any_version_installed?
 
@@ -531,6 +531,9 @@ module OS
             This can cause issues with packages that depend on system libraries, such as libffi.
             To fix this issue, reinstall pkg-config:
               brew reinstall pkg-config
+
+            For more information, see: https://github.com/Homebrew/brew/issues/16137
+            We'd welcome a PR to automatically mitigate this instead of just warning about it.
           EOS
         end
       end
