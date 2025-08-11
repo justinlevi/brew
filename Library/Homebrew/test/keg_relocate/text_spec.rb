@@ -78,5 +78,42 @@ RSpec.describe Keg do
         #{dir}/bar.txt:#{dir}/baz.txt
       EOS
     end
+
+    specify "demonstrates overzealous replacement issue" do
+      # Create test content similar to the langgraph-cli issue
+      content = <<~EOS
+        # This is content from a Python package that should NOT be modified
+        RUN pip uninstall -y pip setuptools wheel && \\
+            rm -rf /usr/local/lib/python*/site-packages/pip* /usr/local/lib/python*/site-packages/setuptools* /usr/local/lib/python*/site-packages/wheel* && \\
+            find /usr/local/bin -name "pip*" -delete
+        
+        # This should be replaced as it's an assignment
+        prefix=/usr/local
+      EOS
+
+      # Test the updated regex pattern directly
+      pattern = described_class::Relocation::RELOCATABLE_PATH_REGEX_PREFIX.source + Regexp.escape("/usr/local")
+      regex = Regexp.new(pattern)
+      
+      puts "\nTesting UPDATED regex pattern: #{pattern}"
+      puts "Content: #{content}"
+      
+      matches = content.scan(regex)
+      puts "Matches found: #{matches.inspect}"
+      
+      # Test with gsub to see what gets replaced
+      replaced = content.gsub(regex, "@@HOMEBREW_PREFIX@@")
+      puts "After replacement:\n#{replaced}"
+      
+      # Now this should pass - no inappropriate replacement should occur
+      expect(replaced).to include("rm -rf /usr/local/lib/python"), 
+        "Hardcoded /usr/local paths in shell commands should NOT be replaced"
+      expect(replaced).to include("find /usr/local/bin"), 
+        "Hardcoded /usr/local paths in shell commands should NOT be replaced"
+      expect(replaced).to include("prefix=@@HOMEBREW_PREFIX@@"), 
+        "Variable assignments should still be replaced"
+      
+      puts "✅ SUCCESS: Fixed overzealous replacement issue!"
+    end
   end
 end

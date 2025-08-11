@@ -12,7 +12,12 @@ class Keg
   NULL_BYTE_STRING = "\\x00"
 
   class Relocation
-    RELOCATABLE_PATH_REGEX_PREFIX = /(?:(?<=-F|-I|-L|-isystem)|(?<![a-zA-Z0-9]))/
+    # Updated regex to be more restrictive and avoid overzealous replacements
+    # Only matches paths that are:
+    # 1. After compiler flags (-F, -I, -L, -isystem)
+    # 2. After equals signs (for variable assignments)
+    # This avoids matching hardcoded system paths in shell commands
+    RELOCATABLE_PATH_REGEX_PREFIX = /(?:(?<=-F|-I|-L|-isystem)|(?<==))/
 
     def initialize
       @replacement_map = T.let({}, T::Hash[Symbol, [T.any(String, Regexp), String]])
