@@ -135,8 +135,13 @@ module Homebrew
 
         # Check if we can parse the JSON and do any Ruby-side follow-up.
         unless Homebrew::EnvConfig.no_install_from_api?
-          Homebrew::API::Formula.write_names_and_aliases
-          Homebrew::API::Cask.write_names
+          if ENV.fetch("HOMEBREW_USE_INTERNAL_API", nil)
+            Homebrew::API::Internal.write_formula_names_and_aliases
+            Homebrew::API::Internal.write_cask_names
+          else
+            Homebrew::API::Formula.write_names_and_aliases
+            Homebrew::API::Cask.write_names
+          end
         end
 
         Homebrew.failed = true if ENV["HOMEBREW_UPDATE_FAILED"]

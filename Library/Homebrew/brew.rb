@@ -95,10 +95,15 @@ begin
         require "api/cask"
         download_queue = Homebrew::DownloadQueue.new
         stale_seconds = 86400 # 1 day
-        Homebrew::API::Formula.fetch_api!(download_queue:, stale_seconds:)
-        Homebrew::API::Formula.fetch_tap_migrations!(download_queue:, stale_seconds:)
-        Homebrew::API::Cask.fetch_api!(download_queue:, stale_seconds:)
-        Homebrew::API::Cask.fetch_tap_migrations!(download_queue:, stale_seconds:)
+        if ENV.fetch("HOMEBREW_USE_INTERNAL_API", false).present?
+          Homebrew::API::Internal.fetch_formula_api!(download_queue:, stale_seconds:)
+          Homebrew::API::Internal.fetch_cask_api!(download_queue:, stale_seconds:)
+        else
+          Homebrew::API::Formula.fetch_api!(download_queue:, stale_seconds:)
+          Homebrew::API::Formula.fetch_tap_migrations!(download_queue:, stale_seconds:)
+          Homebrew::API::Cask.fetch_api!(download_queue:, stale_seconds:)
+          Homebrew::API::Cask.fetch_tap_migrations!(download_queue:, stale_seconds:)
+        end
         begin
           download_queue.fetch
         ensure
