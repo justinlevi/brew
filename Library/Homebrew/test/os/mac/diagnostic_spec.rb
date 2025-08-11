@@ -1,3 +1,4 @@
+# typed: strict
 # frozen_string_literal: true
 
 require "diagnostic"
@@ -93,6 +94,57 @@ RSpec.describe Homebrew::Diagnostic::Checks do
 
       expect(checks.check_broken_sdks)
         .to include("The contents of the SDKs in your Xcode installation do not match the SDK folder names")
+    end
+  end
+
+  describe "#check_pkg_config_macos_sdk_mismatch" do
+    let(:pkg_config_formula) { instance_double(Formula, any_version_installed?: true) }
+    let(:tab) { instance_double(Tab, built_on: { "os_version" => "13" }) }
+
+    before do
+      allow(Formula).to receive(:[]).with("pkg-config").and_return(pkg_config_formula)
+      allow(Tab).to receive(:for_formula).with(pkg_config_formula).and_return(tab)
+    end
+
+    it "doesn't trigger when pkg-config is not installed" do
+      allow(Formula).to receive(:[]).with("pkg-config").and_raise(FormulaUnavailableError.new("pkg-config"))
+
+      expect(checks.check_pkg_config_macos_sdk_mismatch).to be_nil
+    end
+
+    it "doesn't trigger when no versions are installed" do
+      allow(pkg_config_formula).to receive(:any_version_installed?).and_return(false)
+
+      expect(checks.check_pkg_config_macos_sdk_mismatch).to be_nil
+    end
+
+    it "doesn't trigger when built_on information is missing" do
+      allow(tab).to receive(:built_on).and_return(nil)
+
+      expect(checks.check_pkg_config_macos_sdk_mismatch).to be_nil
+    end
+
+    it "doesn't trigger when os_version information is missing" do
+      allow(tab).to receive(:built_on).and_return({ "cpu_family" => "x86_64" })
+
+      expect(checks.check_pkg_config_macos_sdk_mismatch).to be_nil
+    end
+
+    it "doesn't trigger when versions match" do
+      current_version = MacOS.version.to_s
+      allow(tab).to receive(:built_on).and_return({ "os_version" => current_version })
+
+      expect(checks.check_pkg_config_macos_sdk_mismatch).to be_nil
+    end
+
+    it "triggers when built_on version differs from current macOS version" do
+      allow(MacOS).to receive(:version).and_return(MacOSVersion.new("14"))
+      allow(tab).to receive(:built_on).and_return({ "os_version" => "13" })
+
+      result = checks.check_pkg_config_macos_sdk_mismatch
+      expect(result).to include("You have pkg-config installed that was built on macOS 13")
+      expect(result).to include("but you are running macOS 14")
+      expect(result).to include("brew reinstall pkg-config")
     end
   end
 end

@@ -506,6 +506,33 @@ module OS
 
           nil
         end
+
+        def check_pkg_config_macos_sdk_mismatch
+          pkg_config = T.let(nil, T.nilable(Formula))
+          begin
+            pkg_config = ::Formula["pkg-config"]
+          rescue FormulaUnavailableError
+            return
+          end
+
+          return unless pkg_config.any_version_installed?
+
+          tab = Tab.for_formula(pkg_config)
+          return unless tab.built_on
+
+          built_on_version = tab.built_on["os_version"]
+          return unless built_on_version
+
+          current_version = MacOS.version.to_s
+          return if built_on_version == current_version
+
+          <<~EOS
+            You have pkg-config installed that was built on macOS #{built_on_version}, but you are running macOS #{current_version}.
+            This can cause issues with packages that depend on system libraries, such as libffi.
+            To fix this issue, reinstall pkg-config:
+              brew reinstall pkg-config
+          EOS
+        end
       end
     end
   end
