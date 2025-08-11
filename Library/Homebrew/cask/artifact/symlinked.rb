@@ -78,18 +78,18 @@ module Cask
       sig { params(command: T.class_of(SystemCommand)).void }
       def create_filesystem_link(command); end
 
-      private
-
-      # Check if the target file is a symlink that originates from a formula 
+      # Check if the target file is a symlink that originates from a formula
       # with the same name as this cask, indicating a potential conflict
       sig { returns(T::Boolean) }
       def conflicting_formula_file?
-        return false unless target.symlink? && target.exist?
-
-        # Check if symlink points to a file in the Cellar belonging to a formula
-        # with the same name as this cask
-        realpath = target.realpath.to_s
-        realpath.start_with?("#{HOMEBREW_CELLAR}/#{cask.token}/")
+        if target.symlink? && target.exist?
+          # Check if symlink points to a file in the Cellar belonging to a formula
+          # with the same name as this cask
+          realpath = target.realpath.to_s
+          realpath.start_with?("#{HOMEBREW_CELLAR}/#{cask.token}/")
+        else
+          false
+        end
       rescue => e
         # If we can't determine the realpath or any other error occurs,
         # don't treat it as a conflicting formula file

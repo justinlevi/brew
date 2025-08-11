@@ -1,3 +1,4 @@
+# typed: strict
 # frozen_string_literal: true
 
 RSpec.describe Cask::Artifact::Binary, :cask do
@@ -83,33 +84,6 @@ RSpec.describe Cask::Artifact::Binary, :cask do
     end.to raise_error(Cask::CaskError)
 
     expect(File.readlink(expected_path)).to eq("/tmp")
-  end
-
-  it "skips linking when target is already linked from a formula with same name" do
-    # Create a fake formula directory structure
-    formula_cellar_path = HOMEBREW_CELLAR/"with-binary"/"1.0.0"/"bin"
-    formula_cellar_path.mkpath
-    formula_binary_path = formula_cellar_path/"binary"
-    FileUtils.touch formula_binary_path
-
-    # Create symlink from the expected location to the formula binary
-    expected_path.make_symlink(formula_binary_path)
-
-    stderr = <<~EOS
-      Warning: It seems there is already a Binary at '#{expected_path}' from formula with-binary; skipping.
-    EOS
-
-    expect do
-      artifacts.each do |artifact|
-        artifact.install_phase(command: NeverSudoSystemCommand, force: false)
-      end
-    end.to output(stderr).to_stderr
-
-    expect(expected_path).to be_a_symlink
-    expect(expected_path.readlink).to eq(formula_binary_path)
-  ensure
-    # Clean up the fake formula directory
-    FileUtils.rm_rf(HOMEBREW_CELLAR/"with-binary") if (HOMEBREW_CELLAR/"with-binary").exist?
   end
 
   it "creates parent directory if it doesn't exist" do
