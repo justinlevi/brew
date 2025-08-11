@@ -72,55 +72,57 @@ class Keg
       @keg_path &&
         HOMEBREW_PREFIX.to_s == "/usr/local" &&
         replacement == "@@HOMEBREW_PREFIX@@" &&
-        pattern.is_a?(Regexp) &&
-        pattern.source.include?("/usr/local")
+        pattern.is_a?(Regexp)
     end
 
     sig { params(text: String, pattern: T.any(String, Regexp), replacement: String).returns(T.nilable(String)) }
     def smart_replace_usr_local!(text, pattern, replacement)
       return text.gsub!(pattern, replacement) unless pattern.is_a?(Regexp)
 
-      # Find all matches and check each one
-      matches_to_replace = []
-      text.scan(pattern) do |match|
+      # For /usr/local smart replacement, we need to examine each match
+      # and decide whether to replace it based on whether the file exists in the keg
+      any_changed = nil
+      
+      # Process the text in reverse order to maintain string positions
+      matches = []
+      text.scan(pattern) do |_match|
         match_start = Regexp.last_match.begin(0)
         match_end = Regexp.last_match.end(0)
         matched_text = text[match_start...match_end]
-        
-        # Extract the path part (everything after the prefix pattern)
-        if matched_text =~ %r{/usr/local(/.+)?$}
+        matches << { start: match_start, end: match_end, text: matched_text }
+      end
+      
+      matches.reverse.each do |match_info|
+        # Extract the /usr/local path from the matched text
+        if match_info[:text] =~ %r{/usr/local(/.+)?$}
           matched_path = "/usr/local#{$1}"
           
           # Check if this path should be replaced
-          if should_replace_path?(matched_path)
-            matches_to_replace << { start: match_start, end: match_end, text: matched_text }
+          if should_replace_usr_local_path?(matched_path)
+            replacement_text = match_info[:text].gsub("/usr/local", replacement)
+            text[match_info[:start]...match_info[:end]] = replacement_text
+            any_changed = replacement_text
           end
         end
-      end
-      
-      # Replace matches in reverse order to maintain positions
-      any_changed = nil
-      matches_to_replace.reverse.each do |match_info|
-        replacement_text = match_info[:text].gsub("/usr/local", replacement)
-        text[match_info[:start]...match_info[:end]] = replacement_text
-        any_changed = replacement_text
       end
       
       any_changed
     end
 
     sig { params(path: String).returns(T::Boolean) }
-    def should_replace_path?(path)
+    def should_replace_usr_local_path?(path)
       return true unless @keg_path
       
-      # For assignments and compiler flags, always replace
-      return true if path =~ %r{^/usr/local$}
+      # Always replace bare /usr/local (for assignments like prefix=/usr/local)
+      return true if path == "/usr/local"
       
       # For specific files/directories, check if they exist in the keg
       relative_path = path.delete_prefix("/usr/local")
       return true if relative_path.empty?
       
-      keg_file_path = @keg_path + relative_path.delete_prefix("/")
+      # Remove leading slash from relative path
+      relative_path = relative_path.delete_prefix("/")
+      keg_file_path = @keg_path / relative_path
       
       # Replace if the file/directory exists in the keg
       keg_file_path.exist?
