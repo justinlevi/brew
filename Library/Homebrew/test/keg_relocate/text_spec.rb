@@ -115,5 +115,81 @@ RSpec.describe Keg do
       
       puts "✅ SUCCESS: Fixed overzealous replacement issue!"
     end
+
+    context "regression tests for #19743 overzealous replacement fix" do
+      specify "preserves hardcoded system paths in shell commands" do
+        # Real-world content that should NOT be changed
+        file.atomic_write <<~EOS
+          # Docker commands with hardcoded /usr/local system paths
+          RUN pip uninstall -y pip setuptools wheel && \\
+              rm -rf /usr/local/lib/python*/site-packages/pip* && \\
+              find /usr/local/bin -name "pip*" -delete && \\
+              cp /usr/local/share/something /tmp/
+          
+          # Python code with hardcoded paths
+          DEFAULT_PATH = "/usr/local/bin"
+        EOS
+
+        relocation = described_class::Relocation.new
+        relocation.add_replacement_pair :prefix, "/usr/local", "@@HOMEBREW_PREFIX@@", path: true
+
+        keg.replace_text_in_files(relocation, files: [file])
+        modified_content = File.read(file)
+
+        # These should NOT be replaced (hardcoded system paths)
+        expect(modified_content).to include('rm -rf /usr/local/lib/python')
+        expect(modified_content).to include('find /usr/local/bin -name')
+        expect(modified_content).to include('cp /usr/local/share/something')
+        expect(modified_content).to include('DEFAULT_PATH = "/usr/local/bin"')
+      end
+
+      specify "still replaces legitimate configuration assignments" do
+        # Content that SHOULD be replaced
+        file.atomic_write <<~EOS
+          # Build configuration that should be relocated
+          prefix=/usr/local
+          INSTALL_PREFIX=/usr/local
+          
+          # Compiler flags that should be relocated
+          CFLAGS="-I/usr/local/include -Wall"
+          LDFLAGS="-L/usr/local/lib"
+        EOS
+
+        relocation = described_class::Relocation.new
+        relocation.add_replacement_pair :prefix, "/usr/local", "@@HOMEBREW_PREFIX@@", path: true
+
+        keg.replace_text_in_files(relocation, files: [file])
+        modified_content = File.read(file)
+
+        # These SHOULD be replaced (configuration assignments)
+        expect(modified_content).to include('prefix=@@HOMEBREW_PREFIX@@')
+        expect(modified_content).to include('INSTALL_PREFIX=@@HOMEBREW_PREFIX@@')
+        expect(modified_content).to include('CFLAGS="-I@@HOMEBREW_PREFIX@@/include')
+        expect(modified_content).to include('LDFLAGS="-L@@HOMEBREW_PREFIX@@/lib"')
+      end
+
+      specify "works with compiler flags as before" do
+        # Ensure compiler flag replacement still works
+        file.atomic_write <<~EOS
+          # Makefile content with compiler flags
+          CFLAGS += -I/usr/local/include
+          LDFLAGS += -L/usr/local/lib  
+          CPPFLAGS += -isystem/usr/local/include
+          LIBS += -F/usr/local/lib
+        EOS
+
+        relocation = described_class::Relocation.new
+        relocation.add_replacement_pair :prefix, "/usr/local", "@@HOMEBREW_PREFIX@@", path: true
+
+        keg.replace_text_in_files(relocation, files: [file])
+        modified_content = File.read(file)
+
+        # Compiler flags should still be replaced
+        expect(modified_content).to include('-I@@HOMEBREW_PREFIX@@/include')
+        expect(modified_content).to include('-L@@HOMEBREW_PREFIX@@/lib')
+        expect(modified_content).to include('-isystem@@HOMEBREW_PREFIX@@/include')
+        expect(modified_content).to include('-F@@HOMEBREW_PREFIX@@/lib')
+      end
+    end
   end
 end
