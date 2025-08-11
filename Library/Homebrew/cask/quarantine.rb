@@ -59,9 +59,24 @@ module Cask
         when 2
           odebug "Quarantine is available."
           :quarantine_available
+        when 1
+          # Swift script ran but failed (likely due to CLT issues)
+          error_output = api_check.stderr.to_s.strip
+          odebug "Swift quarantine script failed: #{error_output}"
+          if error_output.include?("does not exist") || error_output.include?("No such file")
+            :swift_broken_clt
+          elsif error_output.include?("compiler") || error_output.include?("SDK")
+            :swift_compilation_failed
+          else
+            :swift_runtime_error
+          end
+        when 127
+          # Command not found or execution failed
+          odebug "Swift execution failed with exit status 127"
+          :swift_not_executable
         else
-          odebug "Unknown support status"
-          :unknown
+          odebug "Swift returned unexpected exit status: #{api_check.exit_status}"
+          :swift_unexpected_error
         end
       end
     end

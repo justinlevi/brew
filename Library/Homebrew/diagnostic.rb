@@ -1050,6 +1050,44 @@ module Homebrew
           "No Cask quarantine support available: there's no available version of `swift` on this system."
         when :linux
           "No Cask quarantine support available: not available on Linux."
+        when :swift_broken_clt
+          <<~EOS
+            No Cask quarantine support available: Swift is not working due to missing Command Line Tools.
+            To fix, try:
+              sudo xcode-select --install
+            If that doesn't work, try reinstalling Command Line Tools from:
+              #{Formatter.url("https://developer.apple.com/download/all/")}
+          EOS
+        when :swift_compilation_failed
+          <<~EOS
+            No Cask quarantine support available: Swift compilation failed.
+            This is usually due to a broken or incompatible Command Line Tools installation.
+            Try reinstalling Command Line Tools from:
+              #{Formatter.url("https://developer.apple.com/download/all/")}
+          EOS
+        when :swift_runtime_error
+          <<~EOS
+            No Cask quarantine support available: Swift runtime error.
+            Your Command Line Tools installation may be broken or incomplete.
+            Try reinstalling Command Line Tools from:
+              #{Formatter.url("https://developer.apple.com/download/all/")}
+          EOS
+        when :swift_not_executable
+          <<~EOS
+            No Cask quarantine support available: Swift is not executable.
+            Your Command Line Tools installation may be incomplete.
+            Try:
+              sudo xcode-select --install
+            Or reinstall Command Line Tools from:
+              #{Formatter.url("https://developer.apple.com/download/all/")}
+          EOS
+        when :swift_unexpected_error
+          <<~EOS
+            No Cask quarantine support available: Swift returned an unexpected error.
+            Your Command Line Tools installation may have issues.
+            Try reinstalling Command Line Tools from:
+              #{Formatter.url("https://developer.apple.com/download/all/")}
+          EOS
         else
           "No Cask quarantine support available: unknown reason."
         end

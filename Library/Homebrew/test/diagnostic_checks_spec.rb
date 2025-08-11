@@ -130,4 +130,45 @@ RSpec.describe Homebrew::Diagnostic::Checks do
 
     expect(checks.check_for_unnecessary_cask_tap).to match("unnecessary local Cask tap")
   end
+
+  specify "#check_cask_quarantine_support" do
+    # Test the different quarantine support scenarios
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:quarantine_available)
+    expect(checks.check_cask_quarantine_support).to be_nil
+
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:xattr_broken)
+    expect(checks.check_cask_quarantine_support)
+      .to match("there's no working version of `xattr` on this system")
+
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:no_swift)
+    expect(checks.check_cask_quarantine_support)
+      .to match("there's no available version of `swift` on this system")
+
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:swift_broken_clt)
+    result = checks.check_cask_quarantine_support
+    expect(result).to match("Swift is not working due to missing Command Line Tools")
+    expect(result).to match("sudo xcode-select --install")
+    expect(result).to match("developer.apple.com")
+
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:swift_compilation_failed)
+    result = checks.check_cask_quarantine_support
+    expect(result).to match("Swift compilation failed")
+    expect(result).to match("Command Line Tools")
+    expect(result).to match("developer.apple.com")
+
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:swift_runtime_error)
+    result = checks.check_cask_quarantine_support
+    expect(result).to match("Swift runtime error")
+    expect(result).to match("Command Line Tools")
+
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:swift_not_executable)
+    result = checks.check_cask_quarantine_support
+    expect(result).to match("Swift is not executable")
+    expect(result).to match("sudo xcode-select --install")
+
+    allow(Cask::Quarantine).to receive(:check_quarantine_support).and_return(:swift_unexpected_error)
+    result = checks.check_cask_quarantine_support
+    expect(result).to match("Swift returned an unexpected error")
+    expect(result).to match("Command Line Tools")
+  end
 end
